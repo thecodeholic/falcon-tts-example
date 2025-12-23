@@ -21,6 +21,11 @@ export interface TranslationResponse {
         target_language: string;
         audio_url: string;
         processing_time: number;
+        api_timings: {
+            transcribe: number;
+            translate: number;
+            synthesize: number;
+        };
         created_at: string;
     };
 }

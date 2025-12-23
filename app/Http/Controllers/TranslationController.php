@@ -64,8 +64,10 @@ class TranslationController extends Controller
             // Step 1: Save original audio
             $originalAudioPath = $audioFile->store('translations/original', 'public');
 
-            // Step 2: Transcribe using Whisper
+            // Step 2: Transcribe using Whisper - benchmark this call
+            $transcribeStartTime = microtime(true);
             $transcription = $this->whisperService->transcribe($audioFile, $sourceLanguage);
+            $transcribeTime = (int) ((microtime(true) - $transcribeStartTime) * 1000);
             $originalText = $transcription['text'];
             $detectedLanguage = $transcription['language'] ?? $sourceLanguage ?? 'auto';
 
@@ -77,13 +79,17 @@ class TranslationController extends Controller
                 ], 400);
             }
 
-            // Step 3: Translate using GPT
+            // Step 3: Translate using GPT - benchmark this call
+            $translateStartTime = microtime(true);
             $translatedText = $this->translationService->translate($originalText, $targetLanguage);
+            $translateTime = (int) ((microtime(true) - $translateStartTime) * 1000);
 
-            // Step 4: Generate speech using Falcon - returns URL directly from Murf.ai
+            // Step 4: Generate speech using Falcon - benchmark this call
+            $synthesizeStartTime = microtime(true);
             $translatedAudioUrl = $this->falconService->synthesize($translatedText, $targetLanguage);
+            $synthesizeTime = (int) ((microtime(true) - $synthesizeStartTime) * 1000);
 
-            // Step 5: Calculate processing time
+            // Step 5: Calculate total processing time
             $processingTime = (int) ((microtime(true) - $startTime) * 1000);
 
             // Step 6: Save to database
@@ -108,6 +114,11 @@ class TranslationController extends Controller
                     'target_language' => $translation->target_language,
                     'audio_url' => $translatedAudioUrl, // Return the Murf.ai URL directly
                     'processing_time' => $translation->processing_time,
+                    'api_timings' => [
+                        'transcribe' => $transcribeTime,
+                        'translate' => $translateTime,
+                        'synthesize' => $synthesizeTime,
+                    ],
                     'created_at' => $translation->created_at->toIso8601String(),
                 ],
             ]);

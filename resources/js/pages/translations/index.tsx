@@ -163,9 +163,29 @@ export default function TranslationsIndex({ translations: initialTranslations }:
         }
     }, [currentTranslation?.audio_url]);
 
+    // Auto-translate when recording stops and audio blob is ready
+    useEffect(() => {
+        if (audioBlob && !isRecording && !isProcessing && !currentTranslation) {
+            // Small delay to ensure blob is fully ready
+            const timer = setTimeout(() => {
+                handleTranslate();
+            }, 100);
+
+            return () => clearTimeout(timer);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [audioBlob, isRecording, isProcessing, currentTranslation]);
+
+    const handleStartRecording = useCallback(() => {
+        setCurrentTranslation(null);
+        setError(null);
+        setStatus('');
+        startRecording();
+    }, [startRecording]);
+
     const handleStopRecording = useCallback(() => {
         stopRecording();
-        setStatus('Ready to translate');
+        setStatus('Preparing...');
     }, [stopRecording]);
 
     return (
@@ -220,7 +240,7 @@ export default function TranslationsIndex({ translations: initialTranslations }:
                             <div className="flex items-center gap-4">
                                 {!isRecording ? (
                                     <Button
-                                        onClick={startRecording}
+                                        onClick={handleStartRecording}
                                         disabled={isProcessing}
                                         size="lg"
                                         className="gap-2"
@@ -280,17 +300,6 @@ export default function TranslationsIndex({ translations: initialTranslations }:
                             )}
 
                             {error && <InputError message={error} />}
-
-                            {audioBlob && !isRecording && (
-                                <Button
-                                    onClick={handleTranslate}
-                                    disabled={isProcessing}
-                                    size="lg"
-                                    className="gap-2"
-                                >
-                                    {isProcessing ? 'Translating...' : 'Translate'}
-                                </Button>
-                            )}
                         </div>
 
                         {/* Audio Player */}
@@ -326,10 +335,41 @@ export default function TranslationsIndex({ translations: initialTranslations }:
                             </div>
                         )}
 
-                        {/* Processing Time */}
-                        {currentTranslation?.processing_time && (
-                            <div className="text-center text-xs text-muted-foreground">
-                                Processed in {currentTranslation.processing_time}ms
+                        {/* API Timings */}
+                        {currentTranslation?.api_timings && (
+                            <div className="flex flex-col gap-2 rounded-lg border p-4">
+                                <h3 className="text-sm font-semibold">API Performance</h3>
+                                <div className="grid gap-2 md:grid-cols-3">
+                                    <div className="flex flex-col gap-1 rounded bg-muted/50 p-2">
+                                        <div className="text-xs font-medium text-muted-foreground">
+                                            Speech-to-Text
+                                        </div>
+                                        <div className="text-sm font-mono font-semibold">
+                                            {currentTranslation.api_timings.transcribe}ms
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-col gap-1 rounded bg-muted/50 p-2">
+                                        <div className="text-xs font-medium text-muted-foreground">
+                                            Translation
+                                        </div>
+                                        <div className="text-sm font-mono font-semibold">
+                                            {currentTranslation.api_timings.translate}ms
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-col gap-1 rounded bg-muted/50 p-2">
+                                        <div className="text-xs font-medium text-muted-foreground">
+                                            Text-to-Speech
+                                        </div>
+                                        <div className="text-sm font-mono font-semibold">
+                                            {currentTranslation.api_timings.synthesize}ms
+                                        </div>
+                                    </div>
+                                </div>
+                                {currentTranslation.processing_time && (
+                                    <div className="mt-2 text-center text-xs text-muted-foreground">
+                                        Total: {currentTranslation.processing_time}ms
+                                    </div>
+                                )}
                             </div>
                         )}
                     </CardContent>
