@@ -92,7 +92,7 @@ class TranslationController extends Controller
 
             if ($ttsProvider === 'murf') {
                 // Use Murf.ai Falcon (returns relative path, convert to URL)
-                $translatedAudioPath = $this->falconService->synthesize($originalText, $detectedLanguage);
+                $translatedAudioPath = $this->falconService->synthesize($translatedText, $targetLanguage);
                 $translatedAudioUrl = asset('storage/'.$translatedAudioPath);
             } else {
                 // Use OpenAI TTS (returns relative path, convert to URL)
