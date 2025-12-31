@@ -25,6 +25,7 @@ class OpenAITranslationService
     {
         try {
             $languageNames = [
+                'en' => 'English',
                 'es' => 'Spanish',
                 'fr' => 'French',
             ];

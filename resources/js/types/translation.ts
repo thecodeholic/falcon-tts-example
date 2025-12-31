@@ -36,7 +36,7 @@ export interface TranslationRequest {
     target_language: string;
 }
 
-export type LanguageCode = 'auto' | 'es' | 'fr';
+export type LanguageCode = 'auto' | 'en' | 'es' | 'fr';
 
 export interface Language {
     code: LanguageCode;
@@ -45,6 +45,7 @@ export interface Language {
 
 export const LANGUAGES: Language[] = [
     { code: 'auto', name: 'Auto-detect' },
+    { code: 'en', name: 'English' },
     { code: 'es', name: 'Spanish' },
     { code: 'fr', name: 'French' },
 ];

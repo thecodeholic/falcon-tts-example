@@ -6,6 +6,7 @@ use App\Http\Requests\StoreTranslationRequest;
 use App\Models\Translation;
 use App\Services\MurfFalconService;
 use App\Services\OpenAITranslationService;
+use App\Services\OpenAITTSService;
 use App\Services\OpenAIWhisperService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class TranslationController extends Controller
         private readonly OpenAIWhisperService $whisperService,
         private readonly OpenAITranslationService $translationService,
         private readonly MurfFalconService $falconService,
+        private readonly OpenAITTSService $openAITTSService,
     ) {}
 
     /**
@@ -84,9 +86,20 @@ class TranslationController extends Controller
             $translatedText = $this->translationService->translate($originalText, $targetLanguage);
             $translateTime = (int) ((microtime(true) - $translateStartTime) * 1000);
 
-            // Step 4: Generate speech using Falcon - benchmark this call
+            // Step 4: Generate speech using selected TTS provider - benchmark this call
             $synthesizeStartTime = microtime(true);
-            $translatedAudioUrl = $this->falconService->synthesize($translatedText, $targetLanguage);
+            $ttsProvider = config('services.tts.provider', 'openai');
+
+            if ($ttsProvider === 'murf') {
+                // Use Murf.ai Falcon (returns relative path, convert to URL)
+                $translatedAudioPath = $this->falconService->synthesize($originalText, $detectedLanguage);
+                $translatedAudioUrl = asset('storage/'.$translatedAudioPath);
+            } else {
+                // Use OpenAI TTS (returns relative path, convert to URL)
+                $translatedAudioPath = $this->openAITTSService->synthesize($translatedText, $targetLanguage);
+                $translatedAudioUrl = asset('storage/'.$translatedAudioPath);
+            }
+
             $synthesizeTime = (int) ((microtime(true) - $synthesizeStartTime) * 1000);
 
             // Step 5: Calculate total processing time
@@ -100,7 +113,7 @@ class TranslationController extends Controller
                 'original_text' => $originalText,
                 'translated_text' => $translatedText,
                 'original_audio_path' => $originalAudioPath,
-                'translated_audio_path' => $translatedAudioUrl, // Store the URL from Murf.ai
+                'translated_audio_path' => $translatedAudioPath, // Store relative path (both services return local paths)
                 'processing_time' => $processingTime,
             ]);
 
@@ -112,7 +125,7 @@ class TranslationController extends Controller
                     'translated_text' => $translation->translated_text,
                     'source_language' => $translation->source_language,
                     'target_language' => $translation->target_language,
-                    'audio_url' => $translatedAudioUrl, // Return the Murf.ai URL directly
+                    'audio_url' => $translatedAudioUrl, // Return the audio URL (local file URL for both services)
                     'processing_time' => $translation->processing_time,
                     'api_timings' => [
                         'transcribe' => $transcribeTime,
@@ -155,7 +168,8 @@ class TranslationController extends Controller
 
     /**
      * Serve the translated audio file.
-     * Redirects to Murf.ai URL if stored as URL, or serves local file if stored as path.
+     * Redirects to remote URL if stored as URL (for backward compatibility),
+     * or serves local file if stored as path (both Murf.ai Falcon and OpenAI TTS now return local paths).
      */
     public function audio(Translation $translation): BinaryFileResponse|\Illuminate\Http\RedirectResponse
     {
@@ -163,12 +177,12 @@ class TranslationController extends Controller
             abort(404, 'Audio file not found');
         }
 
-        // If it's a URL (starts with http), redirect to it
+        // If it's a remote URL (Murf.ai), redirect to it
         if (str_starts_with($translation->translated_audio_path, 'http://') || str_starts_with($translation->translated_audio_path, 'https://')) {
             return redirect($translation->translated_audio_path);
         }
 
-        // Otherwise, treat it as a local file path
+        // Otherwise, it's a local file path (OpenAI TTS)
         $filePath = Storage::disk('public')->path($translation->translated_audio_path);
 
         if (! file_exists($filePath)) {
@@ -182,7 +196,7 @@ class TranslationController extends Controller
             'mp3' => 'audio/mpeg',
             'ogg' => 'audio/ogg',
             'webm' => 'audio/webm',
-            default => 'audio/wav',
+            default => 'audio/mpeg',
         };
 
         return response()->file($filePath, [
