@@ -19,7 +19,8 @@ export interface TranslationResponse {
         translated_text: string;
         source_language: string;
         target_language: string;
-        audio_url: string;
+        audio_url: string | null;
+        streaming_url: string | null;
         processing_time: number;
         api_timings: {
             transcribe: number;

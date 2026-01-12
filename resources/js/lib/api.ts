@@ -71,3 +71,8 @@ export function getTranslationAudioUrl(translationId: number): string {
     return `/translations/${translationId}/audio`;
 }
 
+export function getStreamingAudioUrl(text: string, language: string): string {
+    const params = new URLSearchParams({ text, language });
+
+    return `/tts/stream?${params.toString()}`;
+}

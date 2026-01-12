@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Services\MurfFalconService;
 use App\Services\OpenAITranslationService;
-use App\Services\OpenAITTSService;
 use App\Services\OpenAIWhisperService;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,13 +25,6 @@ class AppServiceProvider extends ServiceProvider
             return new OpenAITranslationService(
                 apiKey: config('services.openai.api_key'),
                 model: config('services.openai.model_translation', 'gpt-4o-mini'),
-            );
-        });
-
-        $this->app->singleton(OpenAITTSService::class, function ($app) {
-            return new OpenAITTSService(
-                apiKey: config('services.openai.api_key'),
-                model: config('services.openai.model_tts', 'tts-1'),
             );
         });
 

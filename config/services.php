@@ -39,11 +39,6 @@ return [
         'api_key' => env('OPENAI_API_KEY'),
         'model_whisper' => env('OPENAI_MODEL_WHISPER', 'whisper-1'),
         'model_translation' => env('OPENAI_MODEL_TRANSLATION', 'gpt-4o-mini'),
-        'model_tts' => env('OPENAI_MODEL_TTS', 'gpt-4o-mini-tts'),
-    ],
-
-    'tts' => [
-        'provider' => env('TTS_PROVIDER', 'murf'), // 'openai' or 'murf'
     ],
 
     'murf' => [

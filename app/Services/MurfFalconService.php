@@ -2,106 +2,123 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
+use GuzzleHttp\Client;
+use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MurfFalconService
 {
+    private Client $guzzleClient;
+
     public function __construct(
         private readonly string $apiKey,
         private readonly string $apiUrl = 'https://global.api.murf.ai/v1',
-    ) {}
+    ) {
+        $this->guzzleClient = new Client([
+            'timeout' => 60,
+            'connect_timeout' => 10,
+        ]);
+    }
 
     /**
-     * Synthesize speech using Murf.ai Falcon API.
+     * Get the voice configuration for a given language.
+     *
+     * @return array{voiceId: string, locale: string}
+     */
+    private function getVoiceConfig(string $language): array
+    {
+        $defaultVoices = [
+            'en' => 'en-US-matthew',
+            'es' => 'es-ES-carla',
+            'fr' => 'fr-FR-axel',
+        ];
+
+        $localeMap = [
+            'en' => 'en-US',
+            'es' => 'es-ES',
+            'fr' => 'fr-FR',
+        ];
+
+        return [
+            'voiceId' => $defaultVoices[strtolower($language)] ?? 'en-US-matthew',
+            'locale' => $localeMap[strtolower($language)] ?? 'en-US',
+        ];
+    }
+
+    /**
+     * Stream speech synthesis directly from Murf.ai Falcon API.
+     * Returns a StreamedResponse that starts sending bytes immediately.
      *
      * @param  string  $text  The text to convert to speech
      * @param  string  $language  Language code (e.g., 'en', 'es', 'fr')
-     * @param  string|null  $voiceId  Optional voice ID. If null, uses default voice for language.
-     * @return string Local file path to the generated audio file
+     * @param  string|null  $voiceId  Optional voice ID
      *
      * @throws \Exception
      */
-    public function synthesize(string $text, string $language, ?string $voiceId = null): string
+    public function stream(string $text, string $language, ?string $voiceId = null): StreamedResponse
     {
-        try {
-            // Map language codes to voice IDs from Murf.ai voice list
-            $defaultVoices = [
-                'en' => 'en-US-matthew', // English (US) - Male
-                'es' => 'es-ES-carla', // Spanish (Spain) - Female
-                'fr' => 'fr-FR-axel', // French (France) - Male
-            ];
+        $config = $this->getVoiceConfig($language);
+        $selectedVoice = $voiceId ?? $config['voiceId'];
+        $locale = $config['locale'];
 
-            // Map language codes to locale codes for multiNativeLocale
-            $localeMap = [
-                'en' => 'en-US',
-                'es' => 'es-ES',
-                'fr' => 'fr-FR',
-            ];
-
-            $selectedVoice = $voiceId ?? $defaultVoices[strtolower($language)] ?? 'en-US-matthew';
-            $locale = $localeMap[strtolower($language)] ?? 'en-US';
-
-            Log::info('START voice: '.$selectedVoice);
-            // Murf.ai Falcon API call - POST /v1/speech/stream
-            // Returns binary audio data (WAV format)
-            $response = Http::timeout(60)
-                ->withHeaders([
-                    'api-key' => $this->apiKey,
-                    'Content-Type' => 'application/json',
-                ])
-                ->post("{$this->apiUrl}/speech/stream", [
-                    'voiceId' => $selectedVoice,
-                    'style' => 'Conversation',
-                    'text' => $text,
-                    'multiNativeLocale' => $locale,
-                    'model' => 'FALCON',
-                    'format' => 'WAV',
-                    'sampleRate' => 24000,
-                    'channelType' => 'MONO',
+        return new StreamedResponse(function () use ($text, $selectedVoice, $locale) {
+            try {
+                $response = $this->guzzleClient->request('POST', "{$this->apiUrl}/speech/stream", [
+                    'headers' => [
+                        'api-key' => $this->apiKey,
+                        'Content-Type' => 'application/json',
+                    ],
+                    'json' => [
+                        'voiceId' => $selectedVoice,
+                        'style' => 'Conversation',
+                        'text' => $text,
+                        'multiNativeLocale' => $locale,
+                        'model' => 'FALCON',
+                        'format' => 'MP3',
+                        'sampleRate' => 24000,
+                        'channelType' => 'MONO',
+                    ],
+                    'stream' => true,
                 ]);
 
-            if ($response->failed()) {
-                Log::error('Murf.ai Falcon API failed', [
-                    'status' => $response->status(),
-                    'body' => $response->body(),
-                    'headers' => $response->headers(),
-                ]);
+                $body = $response->getBody();
 
-                // Try to parse error message if response is JSON
-                $errorMessage = 'Unknown error';
-                try {
-                    $errorData = $response->json();
-                    $errorMessage = $errorData['error']['message'] ?? $errorData['message'] ?? $response->body();
-                } catch (\Exception $e) {
-                    $errorMessage = $response->body() ?: 'Unknown error';
+                // --- OPTIONAL: To save the streamed audio to a file, uncomment below ---
+                // use Illuminate\Support\Facades\Storage;
+                // $audioContent = '';
+
+                while (! $body->eof()) {
+                    $chunk = $body->read(8192);
+                    echo $chunk;
+
+                    // --- OPTIONAL: Collect chunks to save to file ---
+                    // $audioContent .= $chunk;
+
+                    if (ob_get_level() > 0) {
+                        ob_flush();
+                    }
+                    flush();
                 }
 
-                throw new \Exception('Failed to synthesize speech: '.$errorMessage);
+                // --- OPTIONAL: Save collected audio to file ---
+                // if (!empty($audioContent)) {
+                //     $filename = 'translations/generated/' . uniqid('falcon_', true) . '.mp3';
+                //     Storage::disk('public')->put($filename, $audioContent);
+                //     Log::info('Saved streamed audio to: ' . $filename);
+                // }
+
+            } catch (GuzzleException $e) {
+                Log::error('Murf.ai Falcon streaming error', [
+                    'error' => $e->getMessage(),
+                ]);
+
+                throw new \Exception('Speech streaming failed: '.$e->getMessage());
             }
-            Log::info('END voice: '.$selectedVoice);
-
-            // Response is binary audio data (WAV format)
-            $audioContent = $response->body();
-
-            if (empty($audioContent)) {
-                throw new \Exception('Murf.ai Falcon API returned empty audio content');
-            }
-
-            // Save audio file to public disk so it's accessible via browser
-            $filename = 'translations/generated/'.uniqid('falcon_', true).'.wav';
-            Storage::disk('public')->put($filename, $audioContent);
-
-            // Return the relative path (will be converted to URL in controller)
-            return $filename;
-        } catch (\Exception $e) {
-            Log::error('Murf.ai Falcon synthesis error', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            throw new \Exception('Speech synthesis failed: '.$e->getMessage(), 0, $e);
-        }
+        }, 200, [
+            'Content-Type' => 'audio/mpeg',
+            'Cache-Control' => 'no-cache, no-store, must-revalidate',
+            'X-Accel-Buffering' => 'no',
+        ]);
     }
 }
