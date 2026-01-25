@@ -2,6 +2,12 @@
 
 A real-time voice translation web application built with Laravel, React, and Inertia.js. This application allows users to speak in one language and instantly hear the translation in another language, with support for English, Spanish, and French.
 
+## Video Tutorial
+
+This project was created while recording the following video:
+
+[![Watch the video](https://img.youtube.com/vi/aQ9m45cq-Zs/maxresdefault.jpg)](https://youtu.be/aQ9m45cq-Zs?si=EXDPZGa9dN2DDdfa)
+
 ## Features
 
 - 🎤 **Real-time Voice Recording**: Record audio directly in the browser using the MediaRecorder API
@@ -166,10 +172,37 @@ The application supports two text-to-speech providers:
 
 2. **Murf.ai Falcon** (`murf`): Uses Murf.ai's ultra-low latency Falcon engine
    - Model: `FALCON`
-   - Format: WAV
+   - Format: MP3
    - Sample Rate: 24000 Hz
    - Channel: MONO
    - Style: Conversation
+   - Time-to-first-audio: ~130ms
+
+### Murf Falcon Available Languages
+
+Murf Falcon API supports **13 languages** with **18 dialects** and **150+ voices**:
+
+| Language | Dialects/Variants |
+|----------|-------------------|
+| English | US/Canada, UK, Australia, India, Scottish |
+| Spanish | Mexico, Spain |
+| French | France |
+| German | - |
+| Italian | - |
+| Hindi | - |
+| Portuguese | Brazil |
+| Dutch | - |
+| Korean | - |
+| Chinese | Mandarin |
+| Bengali | - |
+| Tamil | - |
+| Polish | - |
+
+### Murf Falcon Documentation
+
+- [Falcon Model Documentation](https://murf.ai/api/docs/text-to-speech-models/falcon) - Ultra-low latency TTS model details
+- [Voice Library & Explorer](https://murf.ai/api/products/text-to-speech/Falcon) - Preview and select from 150+ voices
+- [Full API Documentation](https://murf.ai/api/docs/introduction/overview) - Complete API reference
 
 To switch between providers, update the `TTS_PROVIDER` environment variable in your `.env` file:
 
