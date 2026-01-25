@@ -16,7 +16,7 @@ This project was created while recording the following video:
 - 📊 **Performance Benchmarking**: Track individual API call timings (Whisper, GPT, TTS)
 - 🎵 **Audio Playback**: Listen to translated audio directly in the browser
 - 📜 **Translation History**: View and replay previous translations
-- 🔀 **Flexible TTS Providers**: Switch between OpenAI TTS and Murf.ai Falcon engine
+- 🔀 **Ultra-Low Latency TTS**: Murf.ai Falcon engine with ~130ms time-to-first-audio
 - 🎨 **Modern UI**: Built with React, Tailwind CSS, and Radix UI components
 
 ## Technology Stack
@@ -25,8 +25,7 @@ This project was created while recording the following video:
 - **Laravel 12**: PHP framework
 - **OpenAI Whisper API**: Speech-to-text transcription
 - **OpenAI GPT API**: Text translation (gpt-4o-mini)
-- **OpenAI TTS API**: Text-to-speech synthesis (tts-1)
-- **Murf.ai Falcon API**: Ultra-low latency text-to-speech (alternative TTS provider)
+- **Murf.ai Falcon API**: Ultra-low latency text-to-speech (~130ms TTFA)
 
 ### Frontend
 - **React 19**: UI library
@@ -41,8 +40,8 @@ This project was created while recording the following video:
 - Composer
 - Node.js 18+ and npm
 - MySQL, PostgreSQL, or SQLite database
-- OpenAI API key
-- Murf.ai API key (optional, if using Murf.ai Falcon for TTS)
+- OpenAI API key (for Whisper and GPT)
+- Murf.ai API key (for Falcon TTS)
 
 ## Installation
 
@@ -102,13 +101,9 @@ OPENAI_MODEL_WHISPER=whisper-1
 OPENAI_MODEL_TRANSLATION=gpt-4o-mini
 OPENAI_MODEL_TTS=tts-1
 
-# Murf.ai API (optional, for Falcon TTS)
+# Murf.ai Falcon API (for TTS)
 MURF_API_KEY=your_murf_api_key_here
 MURF_API_URL=https://global.api.murf.ai/v1
-
-# TTS Provider Selection
-# Options: 'openai' or 'murf'
-TTS_PROVIDER=murf
 ```
 
 ### 6. Database Setup
@@ -161,22 +156,16 @@ npm run dev
 
 ## Configuration
 
-### TTS Provider Selection
+### Text-to-Speech (Murf Falcon)
 
-The application supports two text-to-speech providers:
+This application uses **Murf.ai Falcon** for ultra-low latency text-to-speech:
 
-1. **OpenAI TTS** (`openai`): Uses OpenAI's TTS API
-   - Model: `tts-1`
-   - Format: MP3
-   - Voices: `alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`
-
-2. **Murf.ai Falcon** (`murf`): Uses Murf.ai's ultra-low latency Falcon engine
-   - Model: `FALCON`
-   - Format: MP3
-   - Sample Rate: 24000 Hz
-   - Channel: MONO
-   - Style: Conversation
-   - Time-to-first-audio: ~130ms
+- Model: `FALCON`
+- Format: MP3
+- Sample Rate: 24000 Hz
+- Channel: MONO
+- Style: Conversation
+- Time-to-first-audio: ~130ms
 
 ### Murf Falcon Available Languages
 
@@ -204,29 +193,13 @@ Murf Falcon API supports **13 languages** with **18 dialects** and **150+ voices
 - [Voice Library & Explorer](https://murf.ai/api/products/text-to-speech/Falcon) - Preview and select from 150+ voices
 - [Full API Documentation](https://murf.ai/api/docs/introduction/overview) - Complete API reference
 
-To switch between providers, update the `TTS_PROVIDER` environment variable in your `.env` file:
+### Supported Languages (This App)
 
-```env
-TTS_PROVIDER=openai  # or 'murf'
-```
+Currently configured for:
 
-### Supported Languages
-
-- **English** (`en`)
-- **Spanish** (`es`)
-- **French** (`fr`)
-
-### Default Voices
-
-#### OpenAI TTS
-- English: `alloy`
-- Spanish: `nova`
-- French: `nova`
-
-#### Murf.ai Falcon
-- English: `en-US-matthew`
-- Spanish: `es-ES-carla`
-- French: `fr-FR-axel`
+- **English** (`en`) - Voice: `en-US-matthew`
+- **Spanish** (`es`) - Voice: `es-ES-carla`
+- **French** (`fr`) - Voice: `fr-FR-axel`
 
 ## Usage
 
